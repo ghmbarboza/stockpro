@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id             String          @id @default(cuid())
+  name           String
+  email          String          @unique
+  passwordHash   String
+  role           String          @default("user") // admin, manager, user
+  avatar         String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  purchaseOrders PurchaseOrder[]
+  stockMovements StockMovement[]
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  color       String    @default("#6366f1")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+}
+
+model Supplier {
+  id             String          @id @default(cuid())
+  name           String
+  email          String?
+  phone          String?
+  address        String?
+  city           String?
+  state          String?
+  country        String?
+  cnpj           String?         @unique
+  rating         Int             @default(5) // 1-5
+  status         String          @default("active") // active, inactive
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model Product {
+  id              String          @id @default(cuid())
+  name            String
+  sku             String          @unique
+  description     String?
+  barcode         String?
+  unitPrice       Float           @default(0)
+  costPrice       Float           @default(0)
+  currentStock    Int             @default(0)
+  minStock        Int             @default(10)
+  maxStock        Int             @default(1000)
+  unit            String          @default("un") // un, kg, lt, cx, pc
+  location        String?         // warehouse location
+  imageUrl        String?
+  status          String          @default("active") // active, inactive, discontinued
+  categoryId      String?
+  category        Category?       @relation(fields: [categoryId], references: [id])
+  supplierId      String?
+  supplier        Supplier?       @relation(fields: [supplierId], references: [id])
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  orderItems      OrderItem[]
+  stockMovements  StockMovement[]
+  alerts          Alert[]
+}
+
+model PurchaseOrder {
+  id            String      @id @default(cuid())
+  orderNumber   String      @unique
+  status        String      @default("draft") // draft, pending, approved, ordered, received, cancelled
+  supplierId    String
+  supplier      Supplier    @relation(fields: [supplierId], references: [id])
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+  subtotal      Float       @default(0)
+  tax           Float       @default(0)
+  shipping      Float       @default(0)
+  total         Float       @default(0)
+  notes         String?
+  expectedDate  DateTime?
+  receivedDate  DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  items         OrderItem[]
+}
+
+model OrderItem {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  quantity        Int
+  unitPrice       Float
+  total           Float
+  receivedQty     Int           @default(0)
+}
+
+model StockMovement {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  type        String   // in, out, adjustment
+  quantity    Int
+  reason      String   // purchase, sale, adjustment, return, damage, transfer
+  reference   String?  // e.g., PO number
+  notes       String?
+  createdAt   DateTime @default(now())
+}
+
+model Alert {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  type      String   // low_stock, out_of_stock, overstock, expiring
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
